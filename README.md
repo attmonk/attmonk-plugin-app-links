@@ -1,24 +1,29 @@
-# Silo App Links
+# App Links for Silo
 
-Maintained by [ATTMonk](https://github.com/attmonk).
+An Apps launcher maintained by [ATTMonk](https://github.com/attmonk).
+Admins manage HTTP/HTTPS links, categories, ordering and icons. Users search
+and open enabled links in a new tab or Silo's fullscreen iframe shell.
+If a service blocks embedding, **Open externally** remains available.
+Builds use Silo Plugin SDK v0.37.0.
 
-Silo plugin that adds an Apps launcher for external services. Admins manage links in a custom admin panel. Users open links in a Silo-hosted fullscreen iframe shell or in a new tab.
+## Setup and storage
 
-## Storage
+Install the platform's `.silo-plugin.zip`, then manage links at
+`/app-links/admin`. The user launcher is `/app-links`; the iframe shell is
+`/app-links/open?id=<link-id>`.
 
-Links are stored in `app-links.json` under `/var/lib/continuum/plugins/<plugin_id>/`,
-using the stable `plugin_id` declared in [manifest.json](manifest.json).
+Persist `app-links.json` under `/var/lib/continuum/plugins/<plugin_id>/` using
+the identity in [manifest.json](manifest.json), or set
+`APP_LINKS_DATA_FILE=/path/to/app-links.json`. Updates replace the file atomically.
 
-Override with:
+## Development and releases
 
-`APP_LINKS_DATA_FILE=/path/to/app-links.json`
+```sh
+go test -race ./...
+go vet ./...
+node --test scripts/*.test.mjs
+go run . manifest
+```
 
-## Routes
-
-- User app: `/app-links`
-- Fullscreen iframe shell: `/app-links/open?id=<link-id>`
-- Admin manager: `/app-links/admin`
-
-## Manifest license metadata
-
-The source repository does not declare a license. Its SDK presentation uses `NOASSERTION` until a license is explicitly chosen.
+A `feat`/`fix` push to `main` releases through `attmonk-ci` and updates the catalog.
+No source license has been chosen; the manifest uses `NOASSERTION`.
