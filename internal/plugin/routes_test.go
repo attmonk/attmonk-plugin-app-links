@@ -7,6 +7,8 @@ import (
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
 	"github.com/attmonk/attmonk-plugin-app-links/internal/store"
+	htmlparser "golang.org/x/net/html"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 type fakeStore struct {
@@ -141,5 +143,53 @@ func TestIframePageKeepsBarOutOfFrame(t *testing.T) {
 	}
 	if !strings.Contains(body, `class="stage"`) || !strings.Contains(body, `id="silo-home"`) {
 		t.Fatalf("expected stage layout and base-path aware Silo button")
+	}
+}
+
+func TestExternalOpenUsesAnEnabledValidatedLinkWithoutRedirect(t *testing.T) {
+	for _, tc := range []struct {
+		name, target string
+		enabled      bool
+		want         int
+	}{
+		{"enabled", "https://apps.example.invalid/launch?q=%22%3E", true, 200},
+		{"disabled", "https://apps.example.invalid/", false, 404},
+		{"invalid scheme", "javascript:alert(1)", true, 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := NewHTTPRoutesServer(&fakeStore{links: []store.Link{{ID: "app", Name: "External app", URL: tc.target, OpenMode: "new_tab", Enabled: tc.enabled}}})
+			q, _ := structpb.NewStruct(map[string]any{"id": "app"})
+			response, err := server.Handle(t.Context(), &pluginv1.HandleHTTPRequest{Path: "/app-links/open", Method: "GET", Query: q})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if response.GetStatusCode() != int32(tc.want) || response.GetHeaders()["location"] != "" {
+				t.Fatalf("open: %v", response)
+			}
+			if tc.want == 200 {
+				doc, err := htmlparser.Parse(strings.NewReader(string(response.GetBody())))
+				if err != nil {
+					t.Fatal(err)
+				}
+				target := ""
+				var walk func(*htmlparser.Node)
+				walk = func(n *htmlparser.Node) {
+					if n.Type == htmlparser.ElementNode && n.Data == "a" {
+						for _, a := range n.Attr {
+							if a.Key == "href" && a.Val == tc.target {
+								target = a.Val
+							}
+						}
+					}
+					for c := n.FirstChild; c != nil; c = c.NextSibling {
+						walk(c)
+					}
+				}
+				walk(doc)
+				if target != tc.target {
+					t.Fatal("external launch page lost the validated destination")
+				}
+			}
+		})
 	}
 }

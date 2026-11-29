@@ -81,7 +81,10 @@ func userPageHTML() string {
       const isExternal = link.openMode === "new_tab";
       const icon = link.iconUrl ? "<img src='" + esc(link.iconUrl) + "' alt='' loading='lazy' decoding='async'>" : esc((link.name || "A").slice(0, 2).toUpperCase());
       const badge = "<span class='mode-badge " + (isExternal ? "external" : "embedded") + "'>" + (isExternal ? externalIcon + "New tab" : embedIcon + "Embedded") + "</span>";
-      const href = route("/app-links/open?id=" + encodeURIComponent(link.id));
+      let target;
+      try { target = new URL(link.url); } catch { return ""; }
+      if (target.protocol !== "https:" && target.protocol !== "http:") return "";
+      const href = isExternal ? esc(target.href) : route("/app-links/open?id=" + encodeURIComponent(link.id));
       const targetAttr = isExternal ? " target='_blank' rel='noreferrer'" : "";
       return "<a class='card' data-search='" + esc([link.name, link.description, link.category].join(" ").toLowerCase()) + "' href='" + href + "'" + targetAttr + "><div><div class='card-top'><div class='app-icon'>" + icon + "</div>" + badge + "</div><strong>" + esc(link.name) + "</strong><p>" + esc(link.description || link.url) + "</p></div><small>" + esc(link.category || "App link") + "</small></a>";
     }
@@ -304,6 +307,19 @@ func adminPageHTML(dataPath string) string {
   </script>
 </body>
 </html>`
+}
+
+// externalPageHTML keeps bookmarked launch routes usable without requiring
+// the host proxy to permit a cross-origin Location header.
+func externalPageHTML(link store.Link) string {
+	return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>` + esc(link.Name) + `</title><style>` + sharedCSS() + `
+main { padding:1.25rem; } p { color:var(--muted); }
+</style></head><body><main><h1>` + esc(link.Name) + `</h1>
+<p>This service opens outside Silo.</p><a class="pill primary" href="` + esc(link.URL) + `" rel="noreferrer">Open ` + esc(link.Name) + `</a>
+</main></body></html>`
 }
 
 func notFoundPageHTML() string {

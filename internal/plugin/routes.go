@@ -96,7 +96,11 @@ func (s *HTTPRoutesServer) handleOpen(request *pluginv1.HandleHTTPRequest) (*plu
 	for _, link := range links {
 		if link.ID == id && link.Enabled {
 			if link.OpenMode == "new_tab" {
-				return redirectResponse(link.URL), nil
+				validated, err := store.Normalize(link)
+				if err != nil {
+					return textResponse(http.StatusBadRequest, "invalid app link"), nil
+				}
+				return htmlResponse(http.StatusOK, externalPageHTML(validated)), nil
 			}
 			return htmlResponse(http.StatusOK, iframePageHTML(link)), nil
 		}
@@ -175,13 +179,6 @@ func textResponse(status int, body string) *pluginv1.HandleHTTPResponse {
 		StatusCode: int32(status),
 		Headers:    map[string]string{"content-type": "text/plain; charset=utf-8"},
 		Body:       []byte(body),
-	}
-}
-
-func redirectResponse(target string) *pluginv1.HandleHTTPResponse {
-	return &pluginv1.HandleHTTPResponse{
-		StatusCode: http.StatusFound,
-		Headers:    map[string]string{"location": target},
 	}
 }
 

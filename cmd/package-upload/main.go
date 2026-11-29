@@ -40,6 +40,9 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+	if err := publicmanifest.ValidateCatalogPresentation(manifest, "https://github.com/attmonk/attmonk-plugin-app-links"); err != nil {
+		panic(err)
+	}
 	if manifest.GetPluginId() != *pluginID {
 		panic("plugin id does not match the runtime manifest")
 	}

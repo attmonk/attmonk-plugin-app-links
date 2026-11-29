@@ -18,3 +18,7 @@ Override with:
 - User app: `/app-links`
 - Fullscreen iframe shell: `/app-links/open?id=<link-id>`
 - Admin manager: `/app-links/admin`
+
+## Manifest license metadata
+
+The source repository does not declare a license. Its SDK presentation uses `NOASSERTION` until a license is explicitly chosen.
