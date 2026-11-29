@@ -4,24 +4,15 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
-)
 
-type manifestFile struct {
-	PluginID           string              `json:"plugin_id"`
-	Version            string              `json:"version"`
-	Checksum           string              `json:"checksum"`
-	SiloAPIVersion     string              `json:"silo_api_version,omitempty"`
-	SupportedPlatforms []map[string]string `json:"supported_platforms,omitempty"`
-	Capabilities       []any               `json:"capabilities,omitempty"`
-	HTTPRoutes         []any               `json:"http_routes,omitempty"`
-	Metadata           map[string]any      `json:"metadata,omitempty"`
-}
+	publicmanifest "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginsdk/manifest"
+	"google.golang.org/protobuf/encoding/protojson"
+)
 
 func main() {
 	binaryPath := flag.String("binary", "", "binary path")
@@ -45,17 +36,31 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
-	var manifest manifestFile
-	if err := json.Unmarshal(manifestData, &manifest); err != nil {
+	manifest, err := publicmanifest.Load(manifestData)
+	if err != nil {
 		panic(err)
 	}
-	manifest.PluginID = *pluginID
+	if manifest.GetPluginId() != *pluginID {
+		panic("plugin id does not match the runtime manifest")
+	}
+	declared := false
+	for _, target := range manifest.GetSupportedPlatforms() {
+		if target.GetOs() == *goos && target.GetArch() == *goarch {
+			declared = true
+		}
+	}
+	if !declared {
+		panic("build target is not declared by the runtime manifest")
+	}
+	// The target selects a binary, not a subset of the runtime declarations.
 	manifest.Version = *version
 	manifest.Checksum = checksum
-	manifest.SupportedPlatforms = []map[string]string{{"os": *goos, "arch": *goarch}}
+	if err := publicmanifest.Validate(manifest); err != nil {
+		panic(err)
+	}
 
 	outManifest := manifestPath(*binaryPath)
-	encodedManifest, err := json.MarshalIndent(manifest, "", "  ")
+	encodedManifest, err := protojson.MarshalOptions{UseProtoNames: true, Indent: "  "}.Marshal(manifest)
 	if err != nil {
 		panic(err)
 	}
@@ -83,16 +88,18 @@ func writeZip(zipPath, binaryPath, manifestPath string) error {
 	}
 	defer out.Close()
 	writer := zip.NewWriter(out)
-	defer writer.Close()
-	for _, path := range []string{binaryPath, manifestPath} {
-		if err := addFile(writer, path); err != nil {
-			return err
-		}
+	if err := addFile(writer, binaryPath, "plugin"); err != nil {
+		_ = writer.Close()
+		return err
 	}
-	return nil
+	if err := addFile(writer, manifestPath, "manifest.json"); err != nil {
+		_ = writer.Close()
+		return err
+	}
+	return writer.Close()
 }
 
-func addFile(writer *zip.Writer, path string) error {
+func addFile(writer *zip.Writer, path, name string) error {
 	in, err := os.Open(path)
 	if err != nil {
 		return err
@@ -106,7 +113,7 @@ func addFile(writer *zip.Writer, path string) error {
 	if err != nil {
 		return err
 	}
-	header.Name = filepath.Base(path)
+	header.Name = name
 	if info.Mode()&0o111 != 0 {
 		header.SetMode(0o755)
 	}
