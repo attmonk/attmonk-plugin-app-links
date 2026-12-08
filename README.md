@@ -4,7 +4,7 @@ An Apps launcher maintained by [ATTMonk](https://github.com/attmonk).
 Admins manage HTTP/HTTPS links, categories, ordering and icons. Users search
 and open enabled links in a new tab or Silo's fullscreen iframe shell.
 If a service blocks embedding, **Open externally** remains available.
-Builds use Silo Plugin SDK v0.38.0.
+Builds use Silo Plugin SDK v0.40.0.
 
 ## Setup and storage
 
